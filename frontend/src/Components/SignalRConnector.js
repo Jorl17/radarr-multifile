@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Component } from 'react';
 import { connect } from 'react-redux';
 import { createSelector } from 'reselect';
+import { refreshMultifile } from 'Multifile/multifileRequest';
 import { setAppValue, setVersion } from 'Store/Actions/appActions';
 import { removeItem, update, updateItem } from 'Store/Actions/baseActions';
 import { fetchCommands, finishCommand, updateCommand } from 'Store/Actions/commandActions';
@@ -182,11 +183,14 @@ class SignalRConnector extends Component {
 
     if (body.action === 'updated') {
       this.props.dispatchUpdateItem({ section, ...body.resource });
+      refreshMultifile();
 
       // Repopulate the page to handle recently imported file
       repopulatePage('movieFileUpdated');
     } else if (body.action === 'deleted') {
       this.props.dispatchRemoveItem({ section, id: body.resource.id });
+
+      refreshMultifile();
 
       repopulatePage('movieFileDeleted');
     }
@@ -242,6 +246,10 @@ class SignalRConnector extends Component {
     } else if (action === 'deleted') {
       this.props.dispatchRemoveItem({ section, id: resource.id });
     }
+  };
+
+  handleMultifile = () => {
+    refreshMultifile();
   };
 
   handleMovie = (body) => {

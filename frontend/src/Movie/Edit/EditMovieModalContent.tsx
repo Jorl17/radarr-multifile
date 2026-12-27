@@ -25,6 +25,7 @@ import {
 } from 'Helpers/Props';
 import MoveMovieModal from 'Movie/MoveMovie/MoveMovieModal';
 import useMovie from 'Movie/useMovie';
+import ConflictAlert from 'Multifile/ConflictAlert';
 import { saveMovie, setMovieValue } from 'Store/Actions/movieActions';
 import selectSettings from 'Store/Selectors/selectSettings';
 import { InputChanged } from 'typings/inputs';
@@ -160,6 +161,8 @@ function EditMovieModalContent({
       <ModalHeader>{translate('EditMovieModalHeader', { title })}</ModalHeader>
 
       <ModalBody>
+        <ConflictAlert error={saveError} />
+
         <Form {...otherSettings}>
           <FormGroup size={sizes.MEDIUM}>
             <FormLabel>{translate('Monitored')}</FormLabel>

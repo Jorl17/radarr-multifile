@@ -52,6 +52,7 @@ import MovieInteractiveSearchModal from 'Movie/Search/MovieInteractiveSearchModa
 import useMovie from 'Movie/useMovie';
 import MovieFileEditorTable from 'MovieFile/Editor/MovieFileEditorTable';
 import ExtraFileTable from 'MovieFile/Extras/ExtraFileTable';
+import TotalSize from 'Multifile/TotalSize';
 import OrganizePreviewModal from 'Organize/OrganizePreviewModal';
 import QualityProfileName from 'Settings/Profiles/Quality/QualityProfileName';
 import { executeCommand } from 'Store/Actions/commandActions';
@@ -86,7 +87,6 @@ import sortByProp from 'Utilities/Array/sortByProp';
 import { findCommand, isCommandExecuting } from 'Utilities/Command';
 import formatRuntime from 'Utilities/Date/formatRuntime';
 import getPathWithUrlBase from 'Utilities/getPathWithUrlBase';
-import formatBytes from 'Utilities/Number/formatBytes';
 import {
   registerPagePopulator,
   unregisterPagePopulator,
@@ -826,7 +826,7 @@ function MovieDetails({ movieId }: MovieDetailsProps) {
                   size={sizes.LARGE}
                 >
                   <span className={styles.sizeOnDisk}>
-                    {formatBytes(sizeOnDisk)}
+                    <TotalSize movieId={id} officialSize={sizeOnDisk} />
                   </span>
                 </InfoLabel>
 

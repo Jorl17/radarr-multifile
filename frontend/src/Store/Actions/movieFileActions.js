@@ -6,6 +6,7 @@ import Icon from 'Components/Icon';
 import IconButton from 'Components/Link/IconButton';
 import { icons, sortDirections } from 'Helpers/Props';
 import movieEntities from 'Movie/movieEntities';
+import { versionColumns } from 'Multifile/versionColumns';
 import createSetClientSideCollectionSortReducer from 'Store/Actions/Creators/Reducers/createSetClientSideCollectionSortReducer';
 import createSetTableOptionReducer from 'Store/Actions/Creators/Reducers/createSetTableOptionReducer';
 import { createThunk, handleThunks } from 'Store/thunks';
@@ -37,6 +38,7 @@ export const defaultState = {
   items: [],
 
   columns: [
+    ...versionColumns,
     {
       name: 'relativePath',
       label: () => translate('RelativePath'),

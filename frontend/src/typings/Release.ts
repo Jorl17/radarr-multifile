@@ -1,5 +1,6 @@
 import type DownloadProtocol from 'DownloadClient/DownloadProtocol';
 import Language from 'Language/Language';
+import { ReleaseResult } from 'Multifile/Version';
 import { QualityModel } from 'Quality/Quality';
 import CustomFormat from 'typings/CustomFormat';
 
@@ -27,6 +28,7 @@ interface Release {
   history?: ReleaseHistory;
   movieRequested: boolean;
   downloadAllowed: boolean;
+  multifile?: ReleaseResult;
 
   isGrabbing?: boolean;
   isGrabbed?: boolean;

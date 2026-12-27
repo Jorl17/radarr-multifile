@@ -81,6 +81,8 @@ import {
   faLaptop as fasLaptop,
   faLevelUpAlt as fasLevelUpAlt,
   faListCheck as fasListCheck,
+  faLock as fasLock,
+  faLockOpen as fasLockOpen,
   faMedkit as fasMedkit,
   faMinus as fasMinus,
   faPause as fasPause,
@@ -91,6 +93,7 @@ import {
   faQuestionCircle as fasQuestionCircle,
   faRedoAlt as fasRedoAlt,
   faRetweet as fasRetweet,
+  faRightLeft as fasRightLeft,
   faRocket as fasRocket,
   faRss as fasRss,
   faSave as fasSave,
@@ -187,6 +190,7 @@ export const INFO = fasInfoCircle;
 export const INTERACTIVE = fasUser;
 export const KEYBOARD = farKeyboard;
 export const LANGUAGE = fasLanguage;
+export const LOCKED = fasLock;
 export const LOGOUT = fasSignOutAlt;
 export const MANAGE = fasListCheck;
 export const MEDIA_INFO = farFileInvoice;
@@ -215,6 +219,7 @@ export const QUICK = fasRocket;
 export const RECOMMENDED = fasThumbsUp;
 export const REFRESH = fasSync;
 export const REMOVE = fasTimes;
+export const REPLACE = fasRightLeft;
 export const RESTART = fasRedoAlt;
 export const RESTORE = fasHistory;
 export const REORDER = fasBars;
@@ -246,6 +251,7 @@ export const TRANSLATE = fasLanguage;
 export const TRENDING = fasArrowTrendUp;
 export const UNGROUP = farObjectUngroup;
 export const UNKNOWN = fasQuestion;
+export const UNLOCKED = fasLockOpen;
 export const UNMONITORED = farBookmark;
 export const UPDATE = fasRetweet;
 export const UNSAVED_SETTING = farDotCircle;

@@ -8,6 +8,7 @@ import SpinnerButton from 'Components/Link/SpinnerButton';
 import PageContentFooter from 'Components/Page/PageContentFooter';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import { kinds } from 'Helpers/Props';
+import ConflictAlert from 'Multifile/ConflictAlert';
 import { saveMovieEditor } from 'Store/Actions/movieActions';
 import { fetchRootFolders } from 'Store/Actions/rootFolderActions';
 import createCommandExecutingSelector from 'Store/Selectors/createCommandExecutingSelector';
@@ -29,10 +30,11 @@ interface SavePayload {
 const movieEditorSelector = createSelector(
   (state: AppState) => state.movies,
   (movies) => {
-    const { isSaving, isDeleting, deleteError } = movies;
+    const { isSaving, saveError, isDeleting, deleteError } = movies;
 
     return {
       isSaving,
+      saveError,
       isDeleting,
       deleteError,
     };
@@ -40,7 +42,7 @@ const movieEditorSelector = createSelector(
 );
 
 function MovieIndexSelectFooter() {
-  const { isSaving, isDeleting, deleteError } =
+  const { isSaving, saveError, isDeleting, deleteError } =
     useSelector(movieEditorSelector);
 
   const isOrganizingMovies = useSelector(
@@ -55,6 +57,7 @@ function MovieIndexSelectFooter() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isSavingMovies, setIsSavingMovies] = useState(false);
   const [isSavingTags, setIsSavingTags] = useState(false);
+  const [hasSaved, setHasSaved] = useState(false);
   const previousIsDeleting = usePrevious(isDeleting);
 
   const [selectState, selectDispatch] = useSelect();
@@ -77,6 +80,7 @@ function MovieIndexSelectFooter() {
   const onSavePress = useCallback(
     (payload: SavePayload) => {
       setIsSavingMovies(true);
+      setHasSaved(true);
       setIsEditModalOpen(false);
 
       dispatch(
@@ -189,6 +193,8 @@ function MovieIndexSelectFooter() {
           </SpinnerButton>
         </div>
       </div>
+
+      {hasSaved && !isSaving ? <ConflictAlert error={saveError} /> : null}
 
       <div className={styles.selected}>
         {translate('MoviesSelectedInterp', { count: selectedCount })}

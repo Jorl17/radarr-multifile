@@ -12,6 +12,7 @@ import Table from 'Components/Table/Table';
 import TableBody from 'Components/Table/TableBody';
 import { align, icons, kinds, sortDirections } from 'Helpers/Props';
 import { SortDirection } from 'Helpers/Props/sortDirections';
+import releaseResultColumn from 'Multifile/releaseResultColumn';
 import {
   fetchReleases,
   grabRelease,
@@ -100,6 +101,7 @@ const columns: Column[] = [
     isSortable: true,
     isVisible: true,
   },
+  releaseResultColumn,
   {
     name: 'rejections',
     label: React.createElement(Icon, {

@@ -1,5 +1,6 @@
 import React from 'react';
 import useLanguageName from 'Language/useLanguageName';
+import MediaInfoModel from 'typings/MediaInfo';
 import translate from 'Utilities/String/translate';
 import useMovieFile from './useMovieFile';
 
@@ -42,14 +43,16 @@ export type MediaInfoType =
 
 interface MediaInfoProps {
   movieFileId?: number;
+  mediaInfo?: MediaInfoModel;
   type: MediaInfoType;
 }
 
-function MediaInfo({ movieFileId, type }: MediaInfoProps) {
+function MediaInfo({ movieFileId, mediaInfo, type }: MediaInfoProps) {
   const getLanguageName = useLanguageName();
   const movieFile = useMovieFile(movieFileId);
+  const fileMediaInfo = movieFile?.mediaInfo ?? mediaInfo;
 
-  if (!movieFile?.mediaInfo) {
+  if (!fileMediaInfo) {
     return null;
   }
 
@@ -58,7 +61,7 @@ function MediaInfo({ movieFileId, type }: MediaInfoProps) {
     subtitleStreams = [],
     videoCodec,
     videoDynamicRangeType,
-  } = movieFile.mediaInfo;
+  } = fileMediaInfo;
 
   if (type === 'audio') {
     const [

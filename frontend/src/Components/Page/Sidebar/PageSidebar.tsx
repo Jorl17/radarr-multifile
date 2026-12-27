@@ -15,6 +15,7 @@ import OverlayScroller from 'Components/Scroller/OverlayScroller';
 import Scroller from 'Components/Scroller/Scroller';
 import usePrevious from 'Helpers/Hooks/usePrevious';
 import { icons } from 'Helpers/Props';
+import multifileText from 'Multifile/multifileText';
 import { setIsSidebarVisible } from 'Store/Actions/appActions';
 import dimensions from 'Styles/Variables/dimensions';
 import HealthStatus from 'System/Status/Health/HealthStatus';
@@ -65,6 +66,10 @@ const LINKS: SidebarItem[] = [
       {
         title: () => translate('Discover'),
         to: '/add/discover',
+      },
+      {
+        title: () => multifileText('Versions'),
+        to: '/versions',
       },
     ],
   },
@@ -124,6 +129,10 @@ const LINKS: SidebarItem[] = [
       {
         title: () => translate('Profiles'),
         to: '/settings/profiles',
+      },
+      {
+        title: () => multifileText('Copies'),
+        to: '/settings/copies',
       },
       {
         title: () => translate('Quality'),

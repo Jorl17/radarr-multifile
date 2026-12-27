@@ -17,6 +17,12 @@ import MovieQuality from 'Movie/MovieQuality';
 import FileEditModal from 'MovieFile/Edit/FileEditModal';
 import MediaInfo from 'MovieFile/MediaInfo';
 import { MovieFile } from 'MovieFile/MovieFile';
+import DeleteVersionButton from 'Multifile/DeleteVersionButton';
+import EditCopyButton from 'Multifile/EditCopyButton';
+import FileName from 'Multifile/FileName';
+import NoAction from 'Multifile/NoAction';
+import Version from 'Multifile/Version';
+import VersionCell, { isVersionColumn } from 'Multifile/VersionCell';
 import formatBytes from 'Utilities/Number/formatBytes';
 import formatCustomFormatScore from 'Utilities/Number/formatCustomFormatScore';
 import translate from 'Utilities/String/translate';
@@ -40,6 +46,7 @@ interface MovieFileRowProps
     | 'mediaInfo'
     | 'dateAdded'
   > {
+  version?: Version;
   columns: Column[];
   onDeleteMovieFile(movieFileId: number): void;
 }
@@ -58,6 +65,7 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
     indexerFlags,
     languages,
     dateAdded,
+    version,
     columns,
     onDeleteMovieFile,
   } = props;
@@ -96,6 +104,10 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
           return null;
         }
 
+        if (isVersionColumn(name)) {
+          return <VersionCell key={name} name={name} version={version} />;
+        }
+
         if (name === 'relativePath') {
           return (
             <TableRowCell
@@ -103,7 +115,7 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
               className={styles.relativePath}
               title={relativePath}
             >
-              {relativePath}
+              <FileName name={relativePath} />
             </TableRowCell>
           );
         }
@@ -176,7 +188,7 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'audioInfo') {
           return (
             <TableRowCell key={name} className={styles.audio}>
-              <MediaInfo type="audio" movieFileId={id} />
+              <MediaInfo type="audio" movieFileId={id} mediaInfo={mediaInfo} />
             </TableRowCell>
           );
         }
@@ -184,7 +196,11 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'audioLanguages') {
           return (
             <TableRowCell key={name} className={styles.audioLanguages}>
-              <MediaInfo type="audioLanguages" movieFileId={id} />
+              <MediaInfo
+                type="audioLanguages"
+                movieFileId={id}
+                mediaInfo={mediaInfo}
+              />
             </TableRowCell>
           );
         }
@@ -192,7 +208,11 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'subtitleLanguages') {
           return (
             <TableRowCell key={name} className={styles.subtitles}>
-              <MediaInfo type="subtitles" movieFileId={id} />
+              <MediaInfo
+                type="subtitles"
+                movieFileId={id}
+                mediaInfo={mediaInfo}
+              />
             </TableRowCell>
           );
         }
@@ -200,7 +220,7 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'videoCodec') {
           return (
             <TableRowCell key={name} className={styles.video}>
-              <MediaInfo type="video" movieFileId={id} />
+              <MediaInfo type="video" movieFileId={id} mediaInfo={mediaInfo} />
             </TableRowCell>
           );
         }
@@ -208,7 +228,11 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'videoDynamicRangeType') {
           return (
             <TableRowCell key={name} className={styles.videoDynamicRangeType}>
-              <MediaInfo type="videoDynamicRangeType" movieFileId={id} />
+              <MediaInfo
+                type="videoDynamicRangeType"
+                movieFileId={id}
+                mediaInfo={mediaInfo}
+              />
             </TableRowCell>
           );
         }
@@ -246,11 +270,15 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
         if (name === 'actions') {
           return (
             <TableRowCell key={name} className={styles.actions}>
-              <IconButton
-                title={translate('EditMovieFile')}
-                name={icons.EDIT}
-                onPress={onMovieFileEditModalPress}
-              />
+              {version && !version.isMain ? (
+                <EditCopyButton version={version} />
+              ) : (
+                <IconButton
+                  title={translate('EditMovieFile')}
+                  name={icons.EDIT}
+                  onPress={onMovieFileEditModalPress}
+                />
+              )}
 
               {mediaInfo ? (
                 <IconButton
@@ -258,13 +286,19 @@ function MovieFileEditorRow(props: MovieFileRowProps) {
                   name={icons.MEDIA_INFO}
                   onPress={onMovieFileDetailsModalPress}
                 />
-              ) : null}
+              ) : (
+                <NoAction />
+              )}
 
-              <IconButton
-                title={translate('DeleteFile')}
-                name={icons.REMOVE}
-                onPress={setRemoveMovieFileModalOpen}
-              />
+              {version ? (
+                <DeleteVersionButton version={version} />
+              ) : (
+                <IconButton
+                  title={translate('DeleteFile')}
+                  name={icons.REMOVE}
+                  onPress={setRemoveMovieFileModalOpen}
+                />
+              )}
             </TableRowCell>
           );
         }

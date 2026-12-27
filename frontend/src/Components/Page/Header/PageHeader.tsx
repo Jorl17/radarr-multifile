@@ -5,6 +5,7 @@ import IconButton from 'Components/Link/IconButton';
 import Link from 'Components/Link/Link';
 import useKeyboardShortcuts from 'Helpers/Hooks/useKeyboardShortcuts';
 import { icons } from 'Helpers/Props';
+import ModifiedBuildName from 'Multifile/ModifiedBuildName';
 import { setIsSidebarVisible } from 'Store/Actions/appActions';
 import translate from 'Utilities/String/translate';
 import KeyboardShortcutsModal from './KeyboardShortcutsModal';
@@ -63,6 +64,8 @@ function PageHeader({ isSmallScreen }: PageHeaderProps) {
             alt="Radarr Logo"
           />
         </Link>
+
+        {isSmallScreen ? null : <ModifiedBuildName />}
       </div>
 
       <div className={styles.sidebarToggleContainer}>

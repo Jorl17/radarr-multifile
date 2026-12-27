@@ -18,6 +18,7 @@ interface ConfirmModalProps extends Omit<ModalProps, 'onModalClose'> {
   cancelLabel?: string;
   hideCancelButton?: boolean;
   isSpinning?: boolean;
+  isConfirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -32,18 +33,19 @@ function ConfirmModal({
   cancelLabel = 'Cancel',
   hideCancelButton,
   isSpinning = false,
+  isConfirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
   const { bindShortcut, unbindShortcut } = useKeyboardShortcuts();
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isConfirmDisabled) {
       bindShortcut('acceptConfirmModal', onConfirm);
     }
 
     return () => unbindShortcut('acceptConfirmModal');
-  }, [bindShortcut, unbindShortcut, isOpen, onConfirm]);
+  }, [bindShortcut, unbindShortcut, isOpen, isConfirmDisabled, onConfirm]);
 
   return (
     <Modal isOpen={isOpen} size={size} onModalClose={onCancel}>
@@ -63,6 +65,7 @@ function ConfirmModal({
             autoFocus={true}
             kind={kind}
             isSpinning={isSpinning}
+            isDisabled={isConfirmDisabled}
             onPress={onConfirm}
           >
             {confirmLabel}

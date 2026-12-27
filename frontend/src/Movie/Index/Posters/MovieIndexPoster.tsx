@@ -20,6 +20,8 @@ import MovieIndexProgressBar from 'Movie/Index/ProgressBar/MovieIndexProgressBar
 import MovieIndexPosterSelect from 'Movie/Index/Select/MovieIndexPosterSelect';
 import { Statistics } from 'Movie/Movie';
 import MoviePoster from 'Movie/MoviePoster';
+import MovieCopiesSign from 'Multifile/MovieCopiesSign';
+import { useTotalSize } from 'Multifile/useMultifile';
 import { executeCommand } from 'Store/Actions/commandActions';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import formatDate from 'Utilities/Date/formatDate';
@@ -93,7 +95,7 @@ function MovieIndexPoster(props: MovieIndexPosterProps) {
     tags = [],
   } = movie;
 
-  const { sizeOnDisk = 0 } = statistics;
+  const sizeOnDisk = useTotalSize(movieId, statistics.sizeOnDisk ?? 0);
 
   const dispatch = useDispatch();
   const [hasPosterError, setHasPosterError] = useState(false);
@@ -195,6 +197,8 @@ function MovieIndexPoster(props: MovieIndexPosterProps) {
             />
           </span>
         </Label>
+
+        <MovieCopiesSign movieId={movieId} isOnPoster={true} />
 
         {status === 'deleted' ? (
           <div className={styles.deleted} title={translate('Deleted')} />

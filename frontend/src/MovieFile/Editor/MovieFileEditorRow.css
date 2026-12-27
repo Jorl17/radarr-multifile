@@ -1,7 +1,8 @@
 .relativePath {
   composes: cell from '~Components/Table/Cells/TableRowCell.css';
 
-  word-break: break-all;
+  min-width: 200px;
+  overflow-wrap: anywhere;
 }
 
 .quality,

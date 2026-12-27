@@ -23,6 +23,8 @@ import createMovieIndexItemSelector from 'Movie/Index/createMovieIndexItemSelect
 import { Statistics } from 'Movie/Movie';
 import MoviePopularityIndex from 'Movie/MoviePopularityIndex';
 import MovieTitleLink from 'Movie/MovieTitleLink';
+import MovieCopiesSign from 'Multifile/MovieCopiesSign';
+import { useTotalSize } from 'Multifile/useMultifile';
 import { executeCommand } from 'Store/Actions/commandActions';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import { SelectStateInputProps } from 'typings/props';
@@ -86,11 +88,8 @@ function MovieIndexRow(props: MovieIndexRowProps) {
     isSaving = false,
   } = movie;
 
-  const {
-    sizeOnDisk = 0,
-    releaseGroups = [],
-    movieFileQualities = [],
-  } = statistics;
+  const { releaseGroups = [], movieFileQualities = [] } = statistics;
+  const sizeOnDisk = useTotalSize(movieId, statistics.sizeOnDisk ?? 0);
 
   const dispatch = useDispatch();
   const [isEditMovieModalOpen, setIsEditMovieModalOpen] = useState(false);
@@ -181,6 +180,7 @@ function MovieIndexRow(props: MovieIndexRowProps) {
           return (
             <VirtualTableRowCell key={name} className={styles[name]}>
               <MovieTitleLink titleSlug={titleSlug} title={title} />
+              <MovieCopiesSign movieId={movieId} />
             </VirtualTableRowCell>
           );
         }

@@ -12,6 +12,8 @@ import Switch from 'Components/Router/Switch';
 import DiscoverMovieConnector from 'DiscoverMovie/DiscoverMovieConnector';
 import MovieDetailsPage from 'Movie/Details/MovieDetailsPage';
 import MovieIndex from 'Movie/Index/MovieIndex';
+import CopySettings from 'Multifile/CopySettings';
+import VersionsPage from 'Multifile/VersionsPage';
 import CustomFormatSettingsPage from 'Settings/CustomFormats/CustomFormatSettingsPage';
 import DownloadClientSettingsConnector from 'Settings/DownloadClients/DownloadClientSettingsConnector';
 import GeneralSettings from 'Settings/General/GeneralSettings';
@@ -63,6 +65,8 @@ function AppRoutes() {
 
       <Route path="/collections" component={CollectionConnector} />
 
+      <Route path="/versions" component={VersionsPage} />
+
       <Route path="/add/import" component={ImportMovies} />
 
       <Route path="/add/discover" component={DiscoverMovieConnector} />
@@ -102,6 +106,8 @@ function AppRoutes() {
       <Route path="/settings/mediamanagement" component={MediaManagement} />
 
       <Route path="/settings/profiles" component={Profiles} />
+
+      <Route path="/settings/copies" component={CopySettings} />
 
       <Route path="/settings/quality" component={QualityConnector} />
 

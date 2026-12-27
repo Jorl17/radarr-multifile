@@ -29,6 +29,8 @@ function Message({ id, hideAfter, name, message, type }: MessageProps) {
         return icons.HEALTH;
       case 'Housekeeping':
         return icons.HOUSEKEEPING;
+      case 'Multifile':
+        return icons.DANGER;
       case 'MoviesSearch':
         return icons.SEARCH;
       case 'RefreshMovie':

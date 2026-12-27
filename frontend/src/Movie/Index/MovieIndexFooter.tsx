@@ -6,6 +6,7 @@ import { ColorImpairedConsumer } from 'App/ColorImpairedContext';
 import MoviesAppState from 'App/State/MoviesAppState';
 import DescriptionList from 'Components/DescriptionList/DescriptionList';
 import DescriptionListItem from 'Components/DescriptionList/DescriptionListItem';
+import { useLibrarySize } from 'Multifile/useMultifile';
 import createClientSideCollectionSelector from 'Store/Selectors/createClientSideCollectionSelector';
 import createDeepEqualSelector from 'Store/Selectors/createDeepEqualSelector';
 import formatBytes from 'Utilities/Number/formatBytes';
@@ -17,9 +18,10 @@ function createUnoptimizedSelector() {
     createClientSideCollectionSelector('movies', 'movieIndex'),
     (movies: MoviesAppState) => {
       return movies.items.map((m) => {
-        const { monitored, status, hasFile, statistics } = m;
+        const { id, monitored, status, hasFile, statistics } = m;
 
         return {
+          id,
           monitored,
           status,
           hasFile,
@@ -42,13 +44,9 @@ export default function MovieIndexFooter() {
   const count = movies.length;
   let movieFiles = 0;
   let monitored = 0;
-  let totalFileSize = 0;
+  const totalFileSize = useLibrarySize(movies);
 
   movies.forEach((m) => {
-    const { statistics = { sizeOnDisk: 0 } } = m;
-
-    const { sizeOnDisk = 0 } = statistics;
-
     if (m.hasFile) {
       movieFiles += 1;
     }
@@ -56,8 +54,6 @@ export default function MovieIndexFooter() {
     if (m.monitored) {
       monitored++;
     }
-
-    totalFileSize += sizeOnDisk;
   });
 
   return (

@@ -96,6 +96,7 @@ class MovieFileEditorTableContentConnector extends Component {
 
 MovieFileEditorTableContentConnector.propTypes = {
   movieId: PropTypes.number.isRequired,
+  versions: PropTypes.arrayOf(PropTypes.object),
   languages: PropTypes.arrayOf(PropTypes.object).isRequired,
   qualities: PropTypes.arrayOf(PropTypes.object).isRequired,
   fetchLanguages: PropTypes.func.isRequired,

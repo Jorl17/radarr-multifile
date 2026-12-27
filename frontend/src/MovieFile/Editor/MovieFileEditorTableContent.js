@@ -3,6 +3,7 @@ import React, { Component } from 'react';
 import Table from 'Components/Table/Table';
 import TableBody from 'Components/Table/TableBody';
 import { sortDirections } from 'Helpers/Props';
+import getVersionRows from 'Multifile/getVersionRows';
 import translate from 'Utilities/String/translate';
 import MovieFileEditorRow from './MovieFileEditorRow';
 import styles from './MovieFileEditorTableContent.css';
@@ -15,6 +16,7 @@ class MovieFileEditorTableContent extends Component {
   render() {
     const {
       items,
+      versions,
       columns,
       sortKey,
       sortDirection,
@@ -22,17 +24,19 @@ class MovieFileEditorTableContent extends Component {
       onTableOptionChange
     } = this.props;
 
+    const rows = getVersionRows(items, versions, sortKey, sortDirection);
+
     return (
       <div>
         {
-          !items.length &&
+          !rows.length &&
             <div className={styles.blankpad}>
               {translate('NoMovieFilesToManage')}
             </div>
         }
 
         {
-          !!items.length &&
+          !!rows.length &&
             <Table
               columns={columns}
               sortKey={sortKey}
@@ -42,10 +46,10 @@ class MovieFileEditorTableContent extends Component {
             >
               <TableBody>
                 {
-                  items.map((item) => {
+                  rows.map((item) => {
                     return (
                       <MovieFileEditorRow
-                        key={item.id}
+                        key={item.version?.id ?? item.id}
                         columns={columns}
                         {...item}
                         onDeleteMovieFile={this.props.onDeletePress}
@@ -66,6 +70,7 @@ MovieFileEditorTableContent.propTypes = {
   movieId: PropTypes.number,
   isDeleting: PropTypes.bool.isRequired,
   items: PropTypes.arrayOf(PropTypes.object).isRequired,
+  versions: PropTypes.arrayOf(PropTypes.object),
   columns: PropTypes.arrayOf(PropTypes.object).isRequired,
   sortKey: PropTypes.string.isRequired,
   sortDirection: PropTypes.oneOf(sortDirections.all),

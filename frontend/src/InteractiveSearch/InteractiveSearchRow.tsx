@@ -13,6 +13,7 @@ import { icons, kinds, tooltipPositions } from 'Helpers/Props';
 import MovieFormats from 'Movie/MovieFormats';
 import MovieLanguages from 'Movie/MovieLanguages';
 import MovieQuality from 'Movie/MovieQuality';
+import ReleaseResultSign from 'Multifile/ReleaseResultSign';
 import createUISettingsSelector from 'Store/Selectors/createUISettingsSelector';
 import Release from 'typings/Release';
 import formatDateTime from 'Utilities/Date/formatDateTime';
@@ -98,6 +99,7 @@ function InteractiveSearchRow(props: InteractiveSearchRowProps) {
     indexerFlags = [],
     rejections = [],
     downloadAllowed,
+    multifile,
     isGrabbing = false,
     isGrabbed = false,
     grabError,
@@ -278,6 +280,10 @@ function InteractiveSearchRow(props: InteractiveSearchRowProps) {
             position={tooltipPositions.LEFT}
           />
         ) : null}
+      </TableRowCell>
+
+      <TableRowCell className={styles.rejected}>
+        {multifile ? <ReleaseResultSign result={multifile} /> : null}
       </TableRowCell>
 
       <TableRowCell className={styles.rejected}>
