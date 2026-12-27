@@ -1,186 +1,52 @@
+# Rules for changes
 
-# How to Contribute
+## File safety
 
-We're always looking for people to help make Radarr even better, there are a number of ways to contribute.
+- Never delete, change or overwrite a kept file unless a person asks for exactly that. This must also be true when there is a crash, a full disk or another program that writes in the library at the same time.
+- Refuse the action when we cannot find out whether it is safe, for example when a folder cannot be read.
+- Move or delete the videos in the library only through the classes that check them first and record an open import. They are in `src/NzbDrone.Core/Multifile` and `src/Multifile.Shared/Source`.
+- A file that is replaced goes to the recycle bin. Without a recycle bin, nothing is replaced.
+- Never weaken a check that protects a file to make a test pass.
 
-# Documentation
+## Code
 
-Setup guides, [FAQ](/radarr/faq), the more information we have on the [wiki](https://wiki.servarr.com/radarr) the better.
+- Do not change the official tables or add an official migration. Our data is in our own tables, which are in `src/Multifile.Shared/Source/Storage/MultifileTables.cs`. The official version must still open the database.
+- Put code that both multifile applications can use in multifile-core and nowhere else. It is the submodule `src/Multifile.Shared`, and it has its own rules in CONTRIBUTING.md. Change it there, run the tests of both applications, and set the submodule of both to the same commit.
+- Put code that is only for Radarr in the `Multifile` folders of the projects. Keep changes in official files small, because each one can cause a conflict when an official release is merged.
+- Put the texts of our interface in `frontend/src/Multifile/multifileText.ts`, not in the official translations.
+- Do not add official files to `.github`. The paths that we do not take from official releases are in `OWN_PATHS` in `docker/multifile/settings.env`.
 
-# Development
+## Tests
 
-Radarr is written in C# (backend) and JS (frontend). The backend is built on the .NET10 framework, while the frontend utilizes Reactjs.
+- Write tests for changes in the handling of files with actual files and folders on the disk and with a database, as in `src/NzbDrone.Core.Test/Multifile`. Do not replace our own classes with mocks.
+- For a correction, write a test first and see it fail for the expected reason. Then correct the code.
+- Do not change, skip or remove official tests.
+- When a random test finds a fault, add its seed to the test cases of `RandomSequenceFixture` in multifile-core.
 
-## Tools required
+Commit your change before you run the tests, because we test the last commit and not the working copy. The tests run in a container, so you need Git and Docker with buildx.
 
-- Visual Studio 2022 or higher is recommended (<https://www.visualstudio.com/vs/>). The community version is free and works (<https://www.visualstudio.com/downloads/>).
-
-> VS 2022 V17.0 or higher is recommended as it includes the .NET10 SDK
-{.is-info}
-
-- HTML/Javascript editor of choice (VS Code/Sublime Text/Webstorm/Atom/etc)
-- [Git](https://git-scm.com/downloads)
-- The [Node.js](https://nodejs.org/) runtime is required. The following versions are supported:
-  - **24** (any minor or patch version within this)
-{.grid-list}
-
-> The Application will **NOT** run on older versions such as `22.x`, `20.x` or any version below 24.0!
-{.is-warning}
-
-- [Yarn](https://yarnpkg.com/getting-started/install) is required to build the frontend
-  - Yarn is included with **Node 24**+ by default. Enable it with `corepack enable`
-  - For other Node versions, install it with `npm i -g corepack`
-
-## Getting started
-
-1. Fork Radarr
-1. Clone the repository into your development machine. [*info*](https://docs.github.com/en/get-started/quickstart/fork-a-repo)
-
-> Be sure to run lint `yarn lint --fix` on your code for any front end changes before committing.
-For css changes `yarn stylelint-windows --fix` {.is-info}
-
-### Building the frontend
-
-- Navigate to the cloned directory
-- Install the required Node Packages
-
-     ```bash
-     yarn install
-     ```
-
-- Start webpack to monitor your development environment for any changes that need post-processing using:
-
-     ```bash
-     yarn start
-     ```
-
-### Building the Backend
-
-The backend solution is most easily built and ran in Visual Studio or Rider, however if the only priority is working on the frontend UI it can be built easily from command line as well when the correct SDK is installed.
-
-#### Visual Studio
-
-> Ensure startup project is set to `Radarr.Console` and framework to `net10.0`
-{.is-info}
-
-1. First `Build` the solution in Visual Studio, this will ensure all projects are correctly built and dependencies restored
-1. Next `Debug/Run` the project in Visual Studio to start Radarr
-1. Open <http://localhost:7878>
-
-#### Command line
-
-1. Clean solution
-
-```shell
-dotnet clean src/Radarr.sln -c Debug
-```
-
-1. Restore and Build debug configuration for the correct platform (Posix or Windows)
-
-```shell
-dotnet msbuild -restore src/Radarr.sln -p:Configuration=Debug -p:Platform=Posix -t:PublishAllRids
-```
-
-1. Run the produced executable from `/_output`
-
-## Contributing Code
-
-- If you're adding a new, already requested feature, please comment on [GitHub Issues](https://github.com/Radarr/Radarr/issues) so work is not duplicated (If you want to add something not already on there, please talk to us first)
-- Rebase from Radarr's develop branch, do not merge
-- Make meaningful commits, or squash them
-- Feel free to make a pull request before work is complete, this will let us see where its at and make comments/suggest improvements
-- Reach out to us on the discord if you have any questions
-- Add tests (unit/integration)
-- Commit with \*nix line endings for consistency (We checkout Windows and commit \*nix)
-- One feature/bug fix per pull request to keep things clean and easy to understand
-- Use 4 spaces instead of tabs, this is the default for VS 2022 and WebStorm
-
-## Pull Requesting
-
-- Only make pull requests to `develop`, never `master`, if you make a PR to `master` we will comment on it and close it
-- You're probably going to get some comments or questions from us, they will be to ensure consistency and maintainability
-- We'll try to respond to pull requests as soon as possible, if its been a day or two, please reach out to us, we may have missed it
-- Each PR should come from its own [feature branch](http://martinfowler.com/bliki/FeatureBranch.html) not develop in your fork, it should have a meaningful branch name (what is being added/fixed)
-  - `new-feature` (Good)
-  - `fix-bug` (Good)
-  - `patch` (Bad)
-  - `develop` (Bad)
-- Commits should be wrote as `New:` or `Fixed:` for changes that would not be considered a `maintenance release`
-
-## Unit Testing
-
-Radarr utilizes nunit for its unit, integration, and automation test suite.
-
-### Running Tests
-
-Tests can be run easily from within VS using the included nunit3testadapter nuget package or from the command line using the included bash script `test.sh`.
-
-From VS simply navigate to Test Explorer and run or debug the tests you'd like to examine.
-
-Tests can be run all at once or one at a time in VS.
-
-From command line the `test.sh` script accepts 3 parameters
+During work, run the quick set. It contains only our own tests, without the slowest ones: random sequences, crashes at each step and full disks.
 
 ```bash
-test.sh <PLATFORM> <TYPE> <COVERAGE>
+docker/multifile/unit-tests.sh --quick
 ```
 
-### Writing Tests
+Before you propose a change, run the complete round. It contains all official unit tests and all our own tests.
 
-While not always fun, we encourage writing unit tests for any backend code changes. This will ensure the change is functioning as you intended and that future changes dont break the expected behavior.
-
-> We currently require 80% coverage on new code when submitting a PR
-{.is-info}
-
-If you have any questions about any of this, please let us know.
-
-# Translation
-
-Radarr uses a self hosted open access [Weblate](https://translate.servarr.com) instance to manage its json translation files. These files are stored in the repo at `src/NzbDrone.Core/Localization`
-
-## Contributing to an Existing Translation
-
-Weblate handles synchronization and translation of strings for all languages other than English. Editing of translated strings and translating existing strings for supported languages should be performed there for the Radarr project.
-
-The English translation, `en.json`, serves as the source for all other translations and is managed on GitHub repo.
-
-## Adding a Language
-
-Adding translations to Radarr requires two steps
-
-- Adding the Language to weblate
-- Adding the Language to Radarr codebase
-
-## Adding Translation Strings in Code
-
-The English translation, `src/NzbDrone.Core/Localization/en.json`, serves as the source for all other translations and is managed on GitHub repo. When adding a new string to either the UI or backend a key must also be added to `en.json` along with the default value in English. This key may then be consumed as follows:
-
-> PRs for translation of log messages will not be accepted
-{.is-warning}
-
-### Backend Strings
-
-Backend strings may be added utilizing the Localization Service `GetLocalizedString` method
-
-```dotnet
-private readonly ILocalizationService _localizationService;
-
-public IndexerCheck(ILocalizationService localizationService)
-{
-  _localizationService = localizationService;
-}
-        
-var translated = _localizationService.GetLocalizedString("IndexerHealthCheckNoIndexers")
+```bash
+docker/multifile/unit-tests.sh
 ```
 
-### Frontend Strings
+In both cases our own tests run in three parts side by side. The parts are chosen in `src/Multifile.Shared/Tests/test-parts.sh`. The third part contains every class that is not in the first two, so you do not have to add a new test class to a list.
 
-New strings can be added to the frontend by importing the translate function and using a key specified from `en.json`
+After a change in `docker/multifile`, also run the tests of the scripts. They require Linux with Git, jq and GNU sed.
 
-```js
-import translate from 'Utilities/String/translate';
-
-<div>
-  {translate('UnableToAddANewIndexerPleaseTryAgain')}
-</div>
+```bash
+docker/multifile/script-test.sh
 ```
+
+After a change in the image, the start or the database, build the image and run `smoke-test.sh` and `return-test.sh`, as described in [README.md](README.md).
+
+## Commits
+
+Write what changes in the subject, as an instruction. In the text below it, write what was wrong and what you changed.
