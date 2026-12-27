@@ -138,6 +138,12 @@ namespace NzbDrone.Core.Extras.Others
                 try
                 {
                     var extraFile = ImportFile(localMovie.Movie, movieFile, file, isReadOnly, Path.GetExtension(file), null);
+
+                    if (extraFile == null)
+                    {
+                        continue;
+                    }
+
                     _mediaFileAttributeService.SetFilePermissions(file);
                     _otherExtraFileService.Upsert(extraFile);
                     importedFiles.Add(extraFile);

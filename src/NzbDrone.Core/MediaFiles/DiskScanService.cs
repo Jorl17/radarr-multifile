@@ -16,6 +16,7 @@ using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.RootFolders;
 
 namespace NzbDrone.Core.MediaFiles
@@ -41,6 +42,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileTableCleanupService _mediaFileTableCleanupService;
         private readonly IRootFolderService _rootFolderService;
         private readonly IUpdateMediaInfo _updateMediaInfoService;
+        private readonly IMovieScans _movieScans;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -53,6 +55,7 @@ namespace NzbDrone.Core.MediaFiles
                                IMediaFileTableCleanupService mediaFileTableCleanupService,
                                IRootFolderService rootFolderService,
                                IUpdateMediaInfo updateMediaInfoService,
+                               IMovieScans movieScans,
                                IEventAggregator eventAggregator,
                                Logger logger)
         {
@@ -65,6 +68,7 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileTableCleanupService = mediaFileTableCleanupService;
             _rootFolderService = rootFolderService;
             _updateMediaInfoService = updateMediaInfoService;
+            _movieScans = movieScans;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -97,6 +101,16 @@ namespace NzbDrone.Core.MediaFiles
                 }
             }
 
+            using var multifileScan = _movieScans.Start(movie);
+
+            if (multifileScan is { IsReady: false })
+            {
+                return;
+            }
+
+            // An import can create the folder while we wait for the lock.
+            movieFolderExists |= multifileScan != null && _diskProvider.FolderExists(movie.Path);
+
             _logger.ProgressInfo("Scanning disk for {0}", movie.Title);
 
             if (!movieFolderExists)
@@ -120,8 +134,8 @@ namespace NzbDrone.Core.MediaFiles
                     _logger.Debug("Movie's folder doesn't exist: {0}", movie.Path);
                 }
 
-                CleanMediaFiles(movie, new List<string>());
-                CompletedScanning(movie, new List<string>());
+                CleanMediaFiles(movie, new List<string>(), multifileScan);
+                CompletedScanning(movie, new List<string>(), multifileScan);
 
                 return;
             }
@@ -131,10 +145,16 @@ namespace NzbDrone.Core.MediaFiles
             videoFilesStopwatch.Stop();
             _logger.Trace("Finished getting movie files for: {0} [{1}]", movie, videoFilesStopwatch.Elapsed);
 
-            CleanMediaFiles(movie, mediaFileList);
+            if (multifileScan?.TryAddKnownFiles(mediaFileList) == false)
+            {
+                return;
+            }
+
+            CleanMediaFiles(movie, mediaFileList, multifileScan);
 
             var movieFiles = _mediaFileService.GetFilesByMovie(movie.Id);
             var unmappedFiles = MediaFileService.FilterExistingFiles(mediaFileList, movieFiles, movie);
+            unmappedFiles = multifileScan?.WithoutStoredFiles(unmappedFiles) ?? unmappedFiles;
 
             var decisionsStopwatch = Stopwatch.StartNew();
             var decisions = _importDecisionMaker.GetImportDecisions(unmappedFiles, movie, false);
@@ -183,19 +203,22 @@ namespace NzbDrone.Core.MediaFiles
                 possibleExtraFiles = FilterPaths(movie.Path, extraFiles);
             }
 
-            CompletedScanning(movie, possibleExtraFiles);
+            CompletedScanning(movie, possibleExtraFiles, multifileScan);
         }
 
-        private void CleanMediaFiles(Movie movie, List<string> mediaFileList)
+        private void CleanMediaFiles(Movie movie, List<string> mediaFileList, MovieScan multifileScan)
         {
             _logger.Debug("{0} Cleaning up media files in DB", movie);
+            multifileScan?.StoreMissingFiles(mediaFileList);
             _mediaFileTableCleanupService.Clean(movie, mediaFileList);
+            multifileScan?.Promote();
         }
 
-        private void CompletedScanning(Movie movie, List<string> possibleExtraFiles)
+        private void CompletedScanning(Movie movie, List<string> possibleExtraFiles, MovieScan multifileScan)
         {
             _logger.Info("Completed scanning disk for {0}", movie.Title);
             _eventAggregator.PublishEvent(new MovieScannedEvent(movie, possibleExtraFiles));
+            multifileScan?.Complete();
         }
 
         public string[] GetVideoFiles(string path, bool allDirectories = true)

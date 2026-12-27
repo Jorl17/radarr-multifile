@@ -11,6 +11,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.History;
 using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 
@@ -225,7 +226,8 @@ namespace NzbDrone.Core.MediaFiles
 
             if (importMode == ImportMode.Move &&
                 importResults.Any(i => i.Result == ImportResultType.Imported) &&
-                ShouldDeleteFolder(directoryInfo, movie))
+                ShouldDeleteFolder(directoryInfo, movie) &&
+                ImportedDownloadFolder.CanDelete(directoryInfo.FullName, importResults))
             {
                 _logger.Debug("Deleting folder after importing valid files");
 

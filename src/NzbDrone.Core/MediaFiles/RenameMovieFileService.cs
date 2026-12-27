@@ -11,6 +11,7 @@ using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Organizer;
 
 namespace NzbDrone.Core.MediaFiles
@@ -30,6 +31,8 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IEventAggregator _eventAggregator;
         private readonly IBuildFileNames _filenameBuilder;
         private readonly IDiskProvider _diskProvider;
+        private readonly IMovieRenames _movieRenames;
+        private readonly IMovieFileNames _movieFileNames;
         private readonly Logger _logger;
 
         public RenameMovieFileService(IMovieService movieService,
@@ -38,6 +41,8 @@ namespace NzbDrone.Core.MediaFiles
                                       IEventAggregator eventAggregator,
                                       IBuildFileNames filenameBuilder,
                                       IDiskProvider diskProvider,
+                                      IMovieRenames movieRenames,
+                                      IMovieFileNames movieFileNames,
                                       Logger logger)
         {
             _movieService = movieService;
@@ -46,6 +51,8 @@ namespace NzbDrone.Core.MediaFiles
             _eventAggregator = eventAggregator;
             _filenameBuilder = filenameBuilder;
             _diskProvider = diskProvider;
+            _movieRenames = movieRenames;
+            _movieFileNames = movieFileNames;
             _logger = logger;
         }
 
@@ -71,6 +78,7 @@ namespace NzbDrone.Core.MediaFiles
 
                 var newName = _filenameBuilder.BuildFileName(movie, file);
                 var newPath = _filenameBuilder.BuildFilePath(movie, newName, Path.GetExtension(movieFilePath));
+                newPath = _movieFileNames.FindOtherPath(movie, file, newPath) ?? newPath;
 
                 if (!movieFilePath.PathEquals(newPath, StringComparison.Ordinal))
                 {
@@ -139,6 +147,8 @@ namespace NzbDrone.Core.MediaFiles
 
         public void Execute(RenameFilesCommand message)
         {
+            using var renameLock = _movieRenames.Start(message.MovieId);
+
             var movie = _movieService.GetMovie(message.MovieId);
             var movieFiles = _mediaFileService.GetMovies(message.Files);
 
@@ -156,6 +166,8 @@ namespace NzbDrone.Core.MediaFiles
 
             foreach (var movie in moviesToRename)
             {
+                using var renameLock = _movieRenames.Start(movie.Id);
+
                 var movieFiles = _mediaFileService.GetFilesByMovie(movie.Id);
                 _logger.ProgressInfo("Renaming movie files for {0}", movie.Title);
                 var renamedFiles = RenameFiles(movieFiles, movie);

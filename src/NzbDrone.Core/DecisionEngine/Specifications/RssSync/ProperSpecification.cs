@@ -6,7 +6,7 @@ using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 {
-    public class ProperSpecification : IDownloadDecisionEngineSpecification
+    public class ProperSpecification
     {
         private readonly UpgradableSpecification _qualityUpgradableSpecification;
         private readonly IConfigService _configService;

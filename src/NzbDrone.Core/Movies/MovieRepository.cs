@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Dapper;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.MediaFiles;
@@ -47,6 +48,12 @@ namespace NzbDrone.Core.Movies
             _profileRepository = profileRepository;
             _alternativeTitleRepository = alternativeTitleRepository;
         }
+
+        /// <summary>
+        /// A job can save a movie that it loaded before the folder was moved, so a general
+        /// update does not change the path.
+        /// </summary>
+        protected override bool CanUpdate(PropertyInfo property) => property.Name != nameof(Movie.Path);
 
         protected override IEnumerable<Movie> PagedQuery(SqlBuilder builder) =>
             _database.QueryJoined<Movie, MovieMetadata>(builder, (movie, movieMetadata) =>

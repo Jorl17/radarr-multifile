@@ -8,7 +8,7 @@ using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.MediaFiles.MovieImport.Specifications
 {
-    public class UpgradeSpecification : IImportDecisionEngineSpecification
+    public class UpgradeSpecification
     {
         private readonly IConfigService _configService;
         private readonly ICustomFormatCalculationService _formatService;

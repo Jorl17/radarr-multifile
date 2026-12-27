@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -7,6 +8,7 @@ using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies.Commands;
 using NzbDrone.Core.Movies.Events;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Organizer;
 
 namespace NzbDrone.Core.Movies
@@ -17,6 +19,7 @@ namespace NzbDrone.Core.Movies
         private readonly IBuildFileNames _filenameBuilder;
         private readonly IDiskProvider _diskProvider;
         private readonly IDiskTransferService _diskTransferService;
+        private readonly IMovieFolderMoves _movieFolderMoves;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -24,6 +27,7 @@ namespace NzbDrone.Core.Movies
                                  IBuildFileNames filenameBuilder,
                                  IDiskProvider diskProvider,
                                  IDiskTransferService diskTransferService,
+                                 IMovieFolderMoves movieFolderMoves,
                                  IEventAggregator eventAggregator,
                                  Logger logger)
         {
@@ -31,6 +35,7 @@ namespace NzbDrone.Core.Movies
             _filenameBuilder = filenameBuilder;
             _diskProvider = diskProvider;
             _diskTransferService = diskTransferService;
+            _movieFolderMoves = movieFolderMoves;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -45,6 +50,17 @@ namespace NzbDrone.Core.Movies
 
             if (!_diskProvider.FolderExists(sourcePath))
             {
+                if (_movieFolderMoves.CanHaveFiles(movie, sourcePath))
+                {
+                    _logger.Warn("Folder '{0}' for '{1}' is not available, so its files were not moved", sourcePath, movie.Title);
+                    return;
+                }
+
+                if (movie.Path == sourcePath)
+                {
+                    SavePath(movie.Id, destinationPath);
+                }
+
                 _logger.Debug("Folder '{0}' for '{1}' does not exist, not moving.", sourcePath, movie.Title);
                 return;
             }
@@ -64,28 +80,40 @@ namespace NzbDrone.Core.Movies
                 return;
             }
 
+            var isStarted = false;
+            var isMoved = false;
+
             try
             {
+                using var moveLock = _movieFolderMoves.Start(movie, sourcePath, destinationPath);
+                isStarted = true;
+
                 _diskProvider.CreateFolder(new DirectoryInfo(destinationPath).Parent.FullName);
                 _diskTransferService.TransferFolder(sourcePath, destinationPath, TransferMode.Move);
+                isMoved = true;
 
                 _logger.ProgressInfo("{0} moved successfully to {1}", movie.Title, destinationPath);
 
                 _eventAggregator.PublishEvent(new MovieMovedEvent(movie, sourcePath, destinationPath));
             }
-            catch (IOException ex)
+            catch (Exception ex)
             {
                 _logger.Error(ex, "Unable to move movie from '{0}' to '{1}'. Try moving files manually", sourcePath, destinationPath);
 
-                RevertPath(movie.Id, sourcePath);
+                if (isStarted && !isMoved)
+                {
+                    SavePath(movie.Id, sourcePath);
+                }
             }
         }
 
-        private void RevertPath(int movieId, string path)
+        /// <summary>Save the path and send the movie to the open pages.</summary>
+        private void SavePath(int movieId, string path)
         {
             var movie = _movieService.GetMovie(movieId);
 
             movie.Path = path;
+            _movieService.UpdatePath(movie);
             _movieService.UpdateMovie(movie);
         }
 
@@ -105,10 +133,18 @@ namespace NzbDrone.Core.Movies
             for (var index = 0; index < moviesToMove.Count; index++)
             {
                 var s = moviesToMove[index];
-                var movie = _movieService.GetMovie(s.MovieId);
-                var destinationPath = Path.Combine(destinationRootFolder, _filenameBuilder.GetMovieFolder(movie));
 
-                MoveSingleMovie(movie, s.SourcePath, destinationPath, index, moviesToMove.Count);
+                try
+                {
+                    var movie = _movieService.GetMovie(s.MovieId);
+                    var destinationPath = Path.Combine(destinationRootFolder, _filenameBuilder.GetMovieFolder(movie));
+
+                    MoveSingleMovie(movie, s.SourcePath, destinationPath, index, moviesToMove.Count);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error(ex, "Unable to move the movie in '{0}'. Continuing with the next one", s.SourcePath);
+                }
             }
 
             _logger.ProgressInfo("Finished moving {0} movies to '{1}'", moviesToMove.Count, destinationRootFolder);

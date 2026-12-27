@@ -8,6 +8,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.Extras.Files
@@ -73,6 +74,12 @@ namespace NzbDrone.Core.Extras.Files
                 return null;
             }
 
+            if (_diskProvider.FileExists(newFileName))
+            {
+                _logger.Debug("Extra file {0} not imported, because {1} already exists", path, newFileName);
+                return null;
+            }
+
             var transferMode = TransferMode.Move;
 
             if (readOnly)
@@ -80,12 +87,12 @@ namespace NzbDrone.Core.Extras.Files
                 transferMode = _configService.CopyUsingHardlinks ? TransferMode.HardLinkOrCopy : TransferMode.Copy;
             }
 
-            _diskTransferService.TransferFile(path, newFileName, transferMode, true);
+            _diskTransferService.TransferFile(path, newFileName, transferMode);
 
             return new TExtraFile
             {
                 MovieId = movie.Id,
-                MovieFileId = movieFile.Id,
+                MovieFileId = movieFile.Id > 0 ? movieFile.Id : MovieExtraFiles.NoMainFile,
                 RelativePath = movie.Path.GetRelativePath(newFileName),
                 Extension = extension
             };

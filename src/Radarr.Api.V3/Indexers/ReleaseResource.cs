@@ -9,6 +9,7 @@ using NzbDrone.Core.Languages;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 using Radarr.Api.V3.CustomFormats;
+using Radarr.Api.V3.Multifile;
 using Radarr.Http.REST;
 
 namespace Radarr.Api.V3.Indexers
@@ -56,6 +57,9 @@ namespace Radarr.Api.V3.Indexers
         public int? Leechers { get; set; }
         public DownloadProtocol Protocol { get; set; }
         public dynamic IndexerFlags { get; set; }
+
+        /// <summary>What happens to the existing files when a person picks this release. Null for an unknown movie.</summary>
+        public ReleaseMultifileResource Multifile { get; set; }
 
         // Sent when queuing an unknown release
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

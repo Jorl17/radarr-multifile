@@ -27,4 +27,5 @@
     <Folder Include="IndexerTests\FanzubTests\" />
     <Folder Include="IndexerTests\TorrentleechTests\" />
   </ItemGroup>
+  <Import Project="..\Multifile.targets" />
 </Project>

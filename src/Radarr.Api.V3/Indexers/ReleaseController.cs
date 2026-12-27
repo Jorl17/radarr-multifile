@@ -21,6 +21,7 @@ using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Validation;
+using Radarr.Api.V3.Multifile;
 using Radarr.Http;
 using HttpStatusCode = System.Net.HttpStatusCode;
 
@@ -36,6 +37,7 @@ namespace Radarr.Api.V3.Indexers
         private readonly IDownloadService _downloadService;
         private readonly IMovieService _movieService;
         private readonly IHistoryService _historyService;
+        private readonly IReleasePreview _releasePreview;
         private readonly Logger _logger;
 
         private readonly ICached<RemoteMovie> _remoteMovieCache;
@@ -49,6 +51,7 @@ namespace Radarr.Api.V3.Indexers
                              IHistoryService historyService,
                              ICacheManager cacheManager,
                              IQualityProfileService qualityProfileService,
+                             IReleasePreview releasePreview,
                              Logger logger)
             : base(qualityProfileService)
         {
@@ -59,6 +62,7 @@ namespace Radarr.Api.V3.Indexers
             _downloadService = downloadService;
             _movieService = movieService;
             _historyService = historyService;
+            _releasePreview = releasePreview;
             _logger = logger;
 
             PostValidator.RuleFor(s => s.IndexerId).ValidId();
@@ -79,6 +83,10 @@ namespace Radarr.Api.V3.Indexers
 
                 throw new NzbDroneClientException(HttpStatusCode.NotFound, "Couldn't find requested release in cache, try searching again");
             }
+
+            // Releases in the list of latest releases have the source Rss, but a person
+            // picks them here.
+            remoteMovie.ReleaseSource = ReleaseSourceType.InteractiveSearch;
 
             try
             {
@@ -177,6 +185,7 @@ namespace Radarr.Api.V3.Indexers
         protected override ReleaseResource MapDecision(DownloadDecision decision, int initialWeight)
         {
             var resource = base.MapDecision(decision, initialWeight);
+            resource.Multifile = _releasePreview.GetPreview(decision.RemoteMovie);
             _remoteMovieCache.Set(GetCacheKey(resource), decision.RemoteMovie, TimeSpan.FromMinutes(30));
 
             return resource;

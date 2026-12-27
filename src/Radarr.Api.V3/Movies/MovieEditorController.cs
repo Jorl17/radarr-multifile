@@ -13,6 +13,7 @@ using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Movies.Commands;
 using NzbDrone.Core.Movies.Translations;
+using NzbDrone.Core.Multifile.Movies;
 using Radarr.Http;
 
 namespace Radarr.Api.V3.Movies
@@ -27,6 +28,7 @@ namespace Radarr.Api.V3.Movies
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly MovieEditorValidator _movieEditorValidator;
         private readonly IUpgradableSpecification _upgradableSpecification;
+        private readonly IMovieFolderMoves _movieFolderMoves;
 
         public MovieEditorController(IMovieService movieService,
             IMovieTranslationService movieTranslationService,
@@ -34,7 +36,8 @@ namespace Radarr.Api.V3.Movies
             IConfigService configService,
             IManageCommandQueue commandQueueManager,
             MovieEditorValidator movieEditorValidator,
-            IUpgradableSpecification upgradableSpecification)
+            IUpgradableSpecification upgradableSpecification,
+            IMovieFolderMoves movieFolderMoves)
         {
             _movieService = movieService;
             _movieTranslationService = movieTranslationService;
@@ -43,6 +46,7 @@ namespace Radarr.Api.V3.Movies
             _commandQueueManager = commandQueueManager;
             _movieEditorValidator = movieEditorValidator;
             _upgradableSpecification = upgradableSpecification;
+            _movieFolderMoves = movieFolderMoves;
         }
 
         [HttpPut]
@@ -50,6 +54,9 @@ namespace Radarr.Api.V3.Movies
         [Produces("application/json")]
         public Results<Ok<List<MovieResource>>, BadRequest> SaveAll([FromBody] MovieEditorResource resource)
         {
+            var isNewPath = !resource.MoveFiles && resource.RootFolderPath.IsNotNullOrWhiteSpace();
+            using var pathLock = isNewPath ? _movieFolderMoves.LockPaths(resource.MovieIds) : null;
+
             var moviesToUpdate = _movieService.GetMovies(resource.MovieIds);
             var moviesToMove = new List<BulkMoveMovie>();
 
@@ -105,15 +112,12 @@ namespace Radarr.Api.V3.Movies
                 {
                     throw new ValidationException(validationResult.Errors);
                 }
-            }
 
-            if (resource.MoveFiles && moviesToMove.Any())
-            {
-                _commandQueueManager.Push(new BulkMoveMovieCommand
+                // When we move the files, we save each new path after they are there.
+                if (resource.MoveFiles)
                 {
-                    DestinationRootFolder = resource.RootFolderPath,
-                    Movies = moviesToMove
-                });
+                    movie.RootFolderPath = null;
+                }
             }
 
             var configLanguage = (Language)_configService.MovieInfoLanguage;
@@ -123,6 +127,15 @@ namespace Radarr.Api.V3.Movies
             var tdict = translations.ToDictionaryIgnoreDuplicates(x => x.MovieMetadataId);
 
             var updatedMovies = _movieService.UpdateMovie(moviesToUpdate, !resource.MoveFiles);
+
+            if (resource.MoveFiles && moviesToMove.Any())
+            {
+                _commandQueueManager.Push(new BulkMoveMovieCommand
+                {
+                    DestinationRootFolder = resource.RootFolderPath,
+                    Movies = moviesToMove
+                });
+            }
 
             var moviesResources = new List<MovieResource>(updatedMovies.Count);
 

@@ -9,6 +9,7 @@ using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.RootFolders;
@@ -20,6 +21,8 @@ namespace NzbDrone.Core.MediaFiles
         MovieFile MoveMovieFile(MovieFile movieFile, Movie movie);
         MovieFile MoveMovieFile(MovieFile movieFile, LocalMovie localMovie);
         MovieFile CopyMovieFile(MovieFile movieFile, LocalMovie localMovie);
+        string PrepareDestination(MovieFile movieFile, LocalMovie localMovie);
+        void ApplyAttributes(MovieFile movieFile, Movie movie);
     }
 
     public class MovieFileMovingService : IMoveMovieFiles
@@ -31,6 +34,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileAttributeService _mediaFileAttributeService;
         private readonly IImportScript _scriptImportDecider;
         private readonly IRootFolderService _rootFolderService;
+        private readonly IMovieFileNames _movieFileNames;
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
         private readonly Logger _logger;
@@ -42,6 +46,7 @@ namespace NzbDrone.Core.MediaFiles
                                 IMediaFileAttributeService mediaFileAttributeService,
                                 IImportScript scriptImportDecider,
                                 IRootFolderService rootFolderService,
+                                IMovieFileNames movieFileNames,
                                 IEventAggregator eventAggregator,
                                 IConfigService configService,
                                 Logger logger)
@@ -53,6 +58,7 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileAttributeService = mediaFileAttributeService;
             _scriptImportDecider = scriptImportDecider;
             _rootFolderService = rootFolderService;
+            _movieFileNames = movieFileNames;
             _eventAggregator = eventAggregator;
             _configService = configService;
             _logger = logger;
@@ -62,6 +68,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             var newFileName = _buildFileNames.BuildFileName(movie, movieFile);
             var filePath = _buildFileNames.BuildFilePath(movie, newFileName, Path.GetExtension(movieFile.RelativePath));
+            filePath = _movieFileNames.FindOtherPath(movie, movieFile, filePath) ?? filePath;
 
             EnsureMovieFolder(movieFile, movie, filePath);
 
@@ -97,6 +104,17 @@ namespace NzbDrone.Core.MediaFiles
 
             _logger.Debug("Copying movie file: {0} to {1}", movieFile.Path, filePath);
             return TransferFile(movieFile, localMovie.Movie, filePath, TransferMode.Copy, localMovie);
+        }
+
+        /// <summary>Return the path for the new file from the naming settings, and create its folder.</summary>
+        public string PrepareDestination(MovieFile movieFile, LocalMovie localMovie)
+        {
+            var newFileName = _buildFileNames.BuildFileName(localMovie.Movie, movieFile, null, localMovie.CustomFormats);
+            var filePath = _buildFileNames.BuildFilePath(localMovie.Movie, newFileName, Path.GetExtension(localMovie.Path));
+
+            EnsureMovieFolder(movieFile, localMovie, filePath);
+
+            return filePath;
         }
 
         private MovieFile TransferFile(MovieFile movieFile, Movie movie, string destinationFilePath, TransferMode mode, LocalMovie localMovie = null)
@@ -143,6 +161,13 @@ namespace NzbDrone.Core.MediaFiles
                 _diskTransferService.TransferFile(movieFilePath, destinationFilePath, mode);
             }
 
+            ApplyAttributes(movieFile, movie);
+
+            return movieFile;
+        }
+
+        public void ApplyAttributes(MovieFile movieFile, Movie movie)
+        {
             _updateMovieFileService.ChangeFileDateForFile(movieFile, movie);
 
             try
@@ -154,9 +179,7 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Warn(ex, "Unable to set last write time");
             }
 
-            _mediaFileAttributeService.SetFilePermissions(destinationFilePath);
-
-            return movieFile;
+            _mediaFileAttributeService.SetFilePermissions(Path.Combine(movie.Path, movieFile.RelativePath));
         }
 
         private void EnsureMovieFolder(MovieFile movieFile, LocalMovie localMovie, string filePath)

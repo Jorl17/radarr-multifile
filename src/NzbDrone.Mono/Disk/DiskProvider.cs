@@ -8,6 +8,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Common.Multifile;
 
 namespace NzbDrone.Mono.Disk
 {
@@ -19,11 +20,13 @@ namespace NzbDrone.Mono.Disk
         private readonly Logger _logger;
         private readonly IProcMountProvider _procMountProvider;
         private readonly ISymbolicLinkResolver _symLinkResolver;
+        private readonly IExclusiveRename _exclusiveRename;
 
-        public DiskProvider(IProcMountProvider procMountProvider, ISymbolicLinkResolver symLinkResolver, Logger logger)
+        public DiskProvider(IProcMountProvider procMountProvider, ISymbolicLinkResolver symLinkResolver, IExclusiveRename exclusiveRename, Logger logger)
         {
             _procMountProvider = procMountProvider;
             _symLinkResolver = symLinkResolver;
+            _exclusiveRename = exclusiveRename;
             _logger = logger;
         }
 
@@ -283,12 +286,12 @@ namespace NzbDrone.Mono.Disk
                 if (isSameDir)
                 {
                     // We're in the same dir, so we can preserve relative symlinks.
-                    newFile.CreateSymbolicLinkTo(symlinkInfo.ContentsPath);
+                    CreateLinkWithoutReplacing(newFile, symlinkInfo.ContentsPath);
                 }
                 else
                 {
                     var fullPath = UnixPath.Combine(UnixPath.GetDirectoryName(source), symlinkPath);
-                    newFile.CreateSymbolicLinkTo(fullPath);
+                    CreateLinkWithoutReplacing(newFile, fullPath);
                 }
 
                 try
@@ -309,6 +312,31 @@ namespace NzbDrone.Mono.Disk
             }
         }
 
+        private static void CreateLinkWithoutReplacing(UnixSymbolicLinkInfo link, string target)
+        {
+            try
+            {
+                link.CreateSymbolicLinkTo(target);
+            }
+            catch (UnixIOException e) when (e.ErrorCode == Errno.EEXIST)
+            {
+                throw new FileAlreadyExistsException("File already exists", link.FullName);
+            }
+        }
+
+        private bool RenameWithoutReplacing(string source, string destination)
+        {
+            try
+            {
+                return _exclusiveRename.TryRename(source, destination) ??
+                       (Syscall.lstat(destination, out _) != 0 && Syscall.rename(source, destination) == 0);
+            }
+            catch (DestinationAlreadyExistsException)
+            {
+                throw new FileAlreadyExistsException("File already exists", destination);
+            }
+        }
+
         private void TransferFilePatched(string source, string destination, bool overwrite, bool move)
         {
             // Mono 6.x throws errors if permissions or timestamps cannot be set
@@ -321,7 +349,7 @@ namespace NzbDrone.Mono.Disk
             {
                 if (Syscall.lstat(source, out _) == 0 &&
                     Syscall.lstat(destination, out _) != 0 &&
-                    Syscall.rename(source, destination) == 0)
+                    RenameWithoutReplacing(source, destination))
                 {
                     _logger.Trace("Moved '{0}' -> '{1}' using Syscall.rename", source, destination);
                     return;

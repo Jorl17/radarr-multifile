@@ -51,7 +51,11 @@ namespace NzbDrone.Core.Extras
         {
             ImportExtraFiles(localMovie, movieFile, isReadOnly);
 
-            CreateAfterMovieImport(localMovie.Movie, movieFile);
+            // Extra versions have no official row, and metadata describes the main file.
+            if (movieFile.Id > 0)
+            {
+                CreateAfterMovieImport(localMovie.Movie, movieFile);
+            }
         }
 
         public void ImportExtraFiles(LocalMovie localMovie, MovieFile movieFile, bool isReadOnly)

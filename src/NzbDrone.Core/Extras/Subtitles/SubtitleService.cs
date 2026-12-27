@@ -215,6 +215,12 @@ namespace NzbDrone.Core.Extras.Subtitles
                     try
                     {
                         var subtitleFile = ImportFile(localMovie.Movie, movieFile, path, isReadOnly, extension, suffix);
+
+                        if (subtitleFile == null)
+                        {
+                            continue;
+                        }
+
                         subtitleFile.Language = language;
                         subtitleFile.LanguageTags = file.LanguageTags;
 

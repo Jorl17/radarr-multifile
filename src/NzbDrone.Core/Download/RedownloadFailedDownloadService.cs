@@ -39,9 +39,10 @@ namespace NzbDrone.Core.Download
                 return;
             }
 
-            if (message.ReleaseSource == ReleaseSourceType.InteractiveSearch && !_configService.AutoRedownloadFailedFromInteractiveSearch)
+            // An automatic search can choose another release than the person did.
+            if (message.ReleaseSource == ReleaseSourceType.InteractiveSearch)
             {
-                _logger.Debug("Auto redownloading failed movies from interactive search is disabled");
+                _logger.Debug("Not searching again, because a person picked the failed release");
                 return;
             }
 

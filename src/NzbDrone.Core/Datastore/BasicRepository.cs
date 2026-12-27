@@ -50,6 +50,7 @@ namespace NzbDrone.Core.Datastore
         private readonly IEventAggregator _eventAggregator;
         private readonly PropertyInfo _keyProperty;
         private readonly List<PropertyInfo> _properties;
+        private readonly List<PropertyInfo> _updatedProperties;
         private readonly string _updateSql;
         private readonly string _insertSql;
 
@@ -88,8 +89,12 @@ namespace NzbDrone.Core.Datastore
             _properties = type.GetProperties().Where(x => x.IsMappableProperty() && !excluded.Contains(x.Name)).ToList();
 
             _insertSql = GetInsertSql();
-            _updateSql = GetUpdateSql(_properties);
+            _updatedProperties = _properties.Where(CanUpdate).ToList();
+            _updateSql = GetUpdateSql(_updatedProperties);
         }
+
+        /// <summary>Return false for a property that only SetFields may change.</summary>
+        protected virtual bool CanUpdate(PropertyInfo property) => true;
 
         protected virtual SqlBuilder Builder() => new SqlBuilder(_database.DatabaseType);
 
@@ -207,7 +212,7 @@ namespace NzbDrone.Core.Datastore
             return $"INSERT INTO {_table} ({sbColumnList.ToString()}) VALUES ({sbParameterList.ToString()}); SELECT last_insert_rowid() id";
         }
 
-        private TModel Insert(IDbConnection connection, IDbTransaction transaction, TModel model)
+        protected TModel Insert(IDbConnection connection, IDbTransaction transaction, TModel model)
         {
             SqlBuilderExtensions.LogQuery(_insertSql, model);
 
@@ -250,7 +255,7 @@ namespace NzbDrone.Core.Datastore
 
             using (var conn = _database.OpenConnection())
             {
-                UpdateFields(conn, null, model, _properties);
+                UpdateFields(conn, null, model, _updatedProperties);
             }
 
             ModelUpdated(model);
@@ -268,7 +273,7 @@ namespace NzbDrone.Core.Datastore
             using (var conn = _database.OpenConnection())
             using (var tran = conn.BeginTransaction(IsolationLevel.ReadCommitted))
             {
-                UpdateFields(conn, tran, models, _properties);
+                UpdateFields(conn, tran, models, _updatedProperties);
                 tran.Commit();
             }
         }
@@ -407,7 +412,7 @@ namespace NzbDrone.Core.Datastore
 
         private void UpdateFields(IDbConnection connection, IDbTransaction transaction, TModel model, List<PropertyInfo> propertiesToUpdate)
         {
-            var sql = propertiesToUpdate == _properties ? _updateSql : GetUpdateSql(propertiesToUpdate);
+            var sql = propertiesToUpdate == _updatedProperties ? _updateSql : GetUpdateSql(propertiesToUpdate);
 
             SqlBuilderExtensions.LogQuery(sql, model);
 
@@ -416,7 +421,7 @@ namespace NzbDrone.Core.Datastore
 
         private void UpdateFields(IDbConnection connection, IDbTransaction transaction, IList<TModel> models, List<PropertyInfo> propertiesToUpdate)
         {
-            var sql = propertiesToUpdate == _properties ? _updateSql : GetUpdateSql(propertiesToUpdate);
+            var sql = propertiesToUpdate == _updatedProperties ? _updateSql : GetUpdateSql(propertiesToUpdate);
 
             foreach (var model in models)
             {

@@ -8,6 +8,7 @@ using NzbDrone.Core.ImportLists.ImportExclusions;
 using NzbDrone.Core.ImportLists.ImportListMovies;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Movies;
 
 namespace NzbDrone.Core.ImportLists
 {
@@ -21,6 +22,7 @@ namespace NzbDrone.Core.ImportLists
         private readonly IConfigService _configService;
         private readonly IImportListExclusionService _listExclusionService;
         private readonly IImportListMovieService _listMovieService;
+        private readonly IMovieFileProtection _movieFileProtection;
 
         public ImportListSyncService(IImportListFactory importListFactory,
                                       IFetchAndParseImportList listFetcherAndParser,
@@ -29,6 +31,7 @@ namespace NzbDrone.Core.ImportLists
                                       IConfigService configService,
                                       IImportListExclusionService listExclusionService,
                                       IImportListMovieService listMovieService,
+                                      IMovieFileProtection movieFileProtection,
                                       Logger logger)
         {
             _importListFactory = importListFactory;
@@ -37,6 +40,7 @@ namespace NzbDrone.Core.ImportLists
             _addMovieService = addMovieService;
             _listExclusionService = listExclusionService;
             _listMovieService = listMovieService;
+            _movieFileProtection = movieFileProtection;
             _logger = logger;
             _configService = configService;
         }
@@ -217,6 +221,13 @@ namespace NzbDrone.Core.ImportLists
                             _movieService.DeleteMovie(movie.Id, false);
                             break;
                         case "removeAndDelete":
+                            if (_movieFileProtection.MustKeepFiles(movie))
+                            {
+                                _logger.Info("{0} was in your library, but not found in your lists --> Removing from library (keeping files)", movie);
+                                _movieService.DeleteMovie(movie.Id, false);
+                                break;
+                            }
+
                             _logger.Info("{0} was in your library, but not found in your lists --> Removing from library and deleting files", movie);
                             _movieService.DeleteMovie(movie.Id, true);
                             break;

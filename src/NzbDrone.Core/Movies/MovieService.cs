@@ -43,6 +43,9 @@ namespace NzbDrone.Core.Movies
         Movie UpdateMovie(Movie movie);
         List<Movie> UpdateMovie(List<Movie> movies, bool useExistingRelativeFolder);
         void UpdateLastSearchTime(Movie movie);
+
+        /// <summary>Save the path. The other updates of a movie do not change it.</summary>
+        void UpdatePath(Movie movie);
         List<int> GetRecommendedTmdbIds();
         bool MoviePathExists(string folder);
         void RemoveAddOptions(Movie movie);
@@ -246,6 +249,7 @@ namespace NzbDrone.Core.Movies
         public Movie UpdateMovie(Movie movie)
         {
             var storedMovie = GetMovie(movie.Id);
+            movie.Path = storedMovie?.Path ?? movie.Path;
 
             UpdateTags(movie);
 
@@ -258,6 +262,7 @@ namespace NzbDrone.Core.Movies
         public List<Movie> UpdateMovie(List<Movie> movies, bool useExistingRelativeFolder)
         {
             _logger.Debug("Updating {0} movies", movies.Count);
+            var moviesWithNewPath = new List<Movie>();
 
             foreach (var m in movies)
             {
@@ -266,6 +271,7 @@ namespace NzbDrone.Core.Movies
                 if (!m.RootFolderPath.IsNullOrWhiteSpace())
                 {
                     m.Path = _moviePathBuilder.BuildPath(m, useExistingRelativeFolder);
+                    moviesWithNewPath.Add(m);
 
                     _logger.Trace("Changing path for {0} to {1}", m.Title, m.Path);
                 }
@@ -278,10 +284,16 @@ namespace NzbDrone.Core.Movies
             }
 
             _movieRepository.UpdateMany(movies);
+            _movieRepository.SetFields(moviesWithNewPath, m => m.Path);
             _logger.Debug("{0} movies updated", movies.Count);
             _eventAggregator.PublishEvent(new MoviesBulkEditedEvent(movies));
 
             return movies;
+        }
+
+        public void UpdatePath(Movie movie)
+        {
+            _movieRepository.SetFields(movie, m => m.Path);
         }
 
         public void UpdateLastSearchTime(Movie movie)

@@ -14,6 +14,8 @@ using NzbDrone.Core.MediaFiles.MovieImport.Aggregation;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
+using NzbDrone.Core.Multifile.Files;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
@@ -410,6 +412,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
 
             var imported = new List<ImportResult>();
             var importedTrackedDownload = new List<ManuallyImportedFile>();
+            var manualImportBatch = new ManualImportBatch();
 
             for (var i = 0; i < message.Files.Count; i++)
             {
@@ -431,7 +434,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
                     Languages = file.Languages,
                     IndexerFlags = (IndexerFlags)file.IndexerFlags,
                     Movie = movie,
-                    Size = 0
+                    Size = 0,
+                    ManualImportBatch = manualImportBatch
                 };
 
                 if (file.DownloadId.IsNotNullOrWhiteSpace())
@@ -497,7 +501,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
                 {
                     if (_downloadedMovieImportService.ShouldDeleteFolder(
                             new DirectoryInfo(outputPath),
-                            importMovie) && trackedDownload.DownloadItem.CanMoveFiles)
+                            importMovie) && trackedDownload.DownloadItem.CanMoveFiles &&
+                        ImportedDownloadFolder.CanDelete(outputPath, groupedTrackedDownload.Select(i => i.ImportResult)))
                     {
                         _diskProvider.DeleteFolder(outputPath, true);
                     }

@@ -11,6 +11,7 @@ using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 
@@ -24,6 +25,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
     public class ImportApprovedMovie : IImportApprovedMovie
     {
         private readonly IUpgradeMediaFiles _movieFileUpgrader;
+        private readonly IMovieFolderImport _movieFolderImport;
         private readonly IMediaFileService _mediaFileService;
         private readonly IExtraService _extraService;
         private readonly IExistingExtraFiles _existingExtraFiles;
@@ -34,6 +36,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
         private readonly Logger _logger;
 
         public ImportApprovedMovie(IUpgradeMediaFiles movieFileUpgrader,
+                                   IMovieFolderImport movieFolderImport,
                                    IMediaFileService mediaFileService,
                                    IExtraService extraService,
                                    IExistingExtraFiles existingExtraFiles,
@@ -44,6 +47,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                                    Logger logger)
         {
             _movieFileUpgrader = movieFileUpgrader;
+            _movieFolderImport = movieFolderImport;
             _mediaFileService = mediaFileService;
             _extraService = extraService;
             _existingExtraFiles = existingExtraFiles;
@@ -72,12 +76,14 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
             foreach (var importDecision in qualifiedImports.OrderByDescending(e => e.LocalMovie.Size))
             {
                 var localMovie = importDecision.LocalMovie;
+                var isInMovieFolder = _movieFolderImport.IsInMovieFolder(localMovie);
                 var oldFiles = new List<DeletedMovieFile>();
+                MovieVersionImport versionImport = null;
 
                 try
                 {
                     // check if already imported
-                    if (importResults.Select(r => r.ImportDecision.LocalMovie.Movie)
+                    if (!isInMovieFolder && importResults.Select(r => r.ImportDecision.LocalMovie.Movie)
                                          .Select(m => m.Id).Contains(localMovie.Movie.Id))
                     {
                         importResults.Add(new ImportResult(importDecision, "Movie has already been imported"));
@@ -118,7 +124,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                             break;
                     }
 
-                    if (newDownload)
+                    if (newDownload && !isInMovieFolder)
                     {
                         if (downloadClientItem is { OutputPath.IsEmpty: false })
                         {
@@ -129,10 +135,15 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                             }
                         }
 
-                        oldFiles = _movieFileUpgrader.UpgradeMovieFile(movieFile, localMovie, copyOnly).OldFiles;
+                        var moveResult = _movieFileUpgrader.UpgradeMovieFile(movieFile, localMovie, copyOnly);
+
+                        oldFiles = moveResult.OldFiles;
+                        versionImport = moveResult.VersionImport;
                     }
                     else
                     {
+                        versionImport = _movieFolderImport.Import(movieFile, localMovie);
+
                         // Delete existing files from the DB mapped to this path
                         var previousFiles = _mediaFileService.GetFilesWithRelativePath(localMovie.Movie.Id, movieFile.RelativePath);
 
@@ -142,10 +153,13 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                         }
                     }
 
-                    movieFile = _mediaFileService.Add(movieFile);
-                    importResults.Add(new ImportResult(importDecision));
+                    if (versionImport is not { IsExtraVersion: true })
+                    {
+                        movieFile = _mediaFileService.Add(movieFile);
+                        localMovie.Movie.MovieFile = movieFile;
+                    }
 
-                    localMovie.Movie.MovieFile = movieFile;
+                    importResults.Add(new ImportResult(importDecision));
 
                     if (newDownload)
                     {
@@ -166,6 +180,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                     }
 
                     _eventAggregator.PublishEvent(new MovieFileImportedEvent(localMovie, movieFile, oldFiles, newDownload, downloadClientItem));
+                    versionImport?.Complete();
                 }
                 catch (RootFolderNotFoundException e)
                 {
@@ -199,6 +214,10 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                 {
                     _logger.Warn(e, "Couldn't import movie " + localMovie);
                     importResults.Add(new ImportResult(importDecision, "Failed to import movie", e.Message));
+                }
+                finally
+                {
+                    versionImport?.Dispose();
                 }
             }
 

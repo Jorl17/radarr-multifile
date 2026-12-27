@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Text.RegularExpressions;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Multifile.Decisions;
 
 namespace NzbDrone.Core.Parser;
 
@@ -28,7 +29,7 @@ public static class ReleaseGroupParser
     public static string ParseReleaseGroup(string title)
     {
         title = title.Trim();
-        title = FileExtensions.RemoveFileExtension(title);
+        title = FreeName.RemoveNumber(FileExtensions.RemoveFileExtension(title));
         foreach (var replace in ParserCommon.PreSubstitutionRegex)
         {
             if (replace.TryReplace(ref title))

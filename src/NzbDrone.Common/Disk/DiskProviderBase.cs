@@ -8,6 +8,7 @@ using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation;
+using NzbDrone.Common.Multifile;
 
 namespace NzbDrone.Common.Disk
 {
@@ -307,7 +308,13 @@ namespace NzbDrone.Common.Disk
         {
             Ensure.That(path, () => path).IsValidPath(PathValidationType.CurrentOs);
 
-            var files = GetFiles(path, recursive).ToList();
+            if (FolderLinks.IsLink(path))
+            {
+                Directory.Delete(path);
+                return;
+            }
+
+            var files = GetFilesWithoutLinks(path, recursive);
 
             files.ForEach(RemoveReadOnly);
 
@@ -317,7 +324,7 @@ namespace NzbDrone.Common.Disk
             {
                 EmptyFolder(path);
 
-                if (GetFiles(path, recursive).Any())
+                if (GetFilesWithoutLinks(path, recursive).Any())
                 {
                     // Wait for IO operations to complete  after emptying the folder since they aren't always
                     // instantly removed and it can lead to false positives that files are still present.
@@ -325,10 +332,15 @@ namespace NzbDrone.Common.Disk
                 }
 
                 attempts++;
-                files = GetFiles(path, recursive).ToList();
+                files = GetFilesWithoutLinks(path, recursive);
             }
 
             Directory.Delete(path, recursive);
+        }
+
+        private List<string> GetFilesWithoutLinks(string path, bool recursive)
+        {
+            return FolderLinks.WithoutLinks(path, GetFiles(path, recursive)).ToList();
         }
 
         public string ReadAllText(string filePath)
@@ -571,6 +583,11 @@ namespace NzbDrone.Common.Disk
             // Depth first search for empty subdirectories
             foreach (var subdir in Directory.EnumerateDirectories(path))
             {
+                if (FolderLinks.IsLink(subdir))
+                {
+                    continue;
+                }
+
                 RemoveEmptySubfolders(subdir);
 
                 if (Directory.EnumerateFileSystemEntries(subdir).Empty())

@@ -19,6 +19,7 @@ using NzbDrone.Core.Movies.Commands;
 using NzbDrone.Core.Movies.Events;
 using NzbDrone.Core.Movies.Translations;
 using NzbDrone.Core.MovieStats;
+using NzbDrone.Core.Multifile.Movies;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Validation;
 using NzbDrone.Core.Validation.Paths;
@@ -35,6 +36,7 @@ namespace Radarr.Api.V3.Movies
                                 IHandle<MovieEditedEvent>,
                                 IHandle<MoviesDeletedEvent>,
                                 IHandle<MovieRenamedEvent>,
+                                IHandle<MovieMovedEvent>,
                                 IHandle<MoviesBulkEditedEvent>,
                                 IHandle<MediaCoversUpdatedEvent>
     {
@@ -47,6 +49,7 @@ namespace Radarr.Api.V3.Movies
         private readonly IRootFolderService _rootFolderService;
         private readonly IUpgradableSpecification _qualityUpgradableSpecification;
         private readonly IConfigService _configService;
+        private readonly IMovieFolderMoves _movieFolderMoves;
 
         public MovieController(IBroadcastSignalRMessage signalRBroadcaster,
                            IMovieService moviesService,
@@ -58,6 +61,7 @@ namespace Radarr.Api.V3.Movies
                            IRootFolderService rootFolderService,
                            IUpgradableSpecification qualityUpgradableSpecification,
                            IConfigService configService,
+                           IMovieFolderMoves movieFolderMoves,
                            RootFolderValidator rootFolderValidator,
                            MappedNetworkDriveValidator mappedNetworkDriveValidator,
                            MoviePathValidator moviesPathValidator,
@@ -76,6 +80,7 @@ namespace Radarr.Api.V3.Movies
             _movieStatisticsService = movieStatisticsService;
             _qualityUpgradableSpecification = qualityUpgradableSpecification;
             _configService = configService;
+            _movieFolderMoves = movieFolderMoves;
             _coverMapper = coverMapper;
             _commandQueueManager = commandQueueManager;
             _rootFolderService = rootFolderService;
@@ -252,12 +257,24 @@ namespace Radarr.Api.V3.Movies
         public Results<Accepted<MovieResource>, NotFound> UpdateMovie([FromBody] MovieResource moviesResource, [FromQuery] bool moveFiles = false)
         {
             var movie = _moviesService.GetMovie(moviesResource.Id);
+            var sourcePath = movie.Path;
+            var destinationPath = moviesResource.Path;
+
+            // When we move the files, we save the new path after they are there.
+            var isNewPath = !moveFiles && destinationPath != sourcePath;
+            using var pathLock = isNewPath ? _movieFolderMoves.LockPaths(new[] { movie.Id }) : null;
+
+            var model = moviesResource.ToModel(movie);
+
+            if (isNewPath)
+            {
+                _moviesService.UpdatePath(model);
+            }
+
+            var updatedMovie = _moviesService.UpdateMovie(model);
 
             if (moveFiles)
             {
-                var sourcePath = movie.Path;
-                var destinationPath = moviesResource.Path;
-
                 _commandQueueManager.Push(new MoveMovieCommand
                 {
                     MovieId = movie.Id,
@@ -266,10 +283,6 @@ namespace Radarr.Api.V3.Movies
                 },
                     trigger: CommandTrigger.Manual);
             }
-
-            var model = moviesResource.ToModel(movie);
-
-            var updatedMovie = _moviesService.UpdateMovie(model);
 
             BroadcastResourceChange(ModelAction.Updated, MapToResource(updatedMovie));
 
@@ -340,6 +353,12 @@ namespace Radarr.Api.V3.Movies
         public void Handle(MovieRenamedEvent message)
         {
             BroadcastResourceChange(ModelAction.Updated, MapToResource(message.Movie));
+        }
+
+        [NonAction]
+        public void Handle(MovieMovedEvent message)
+        {
+            BroadcastResourceChange(ModelAction.Updated, MapToResource(_moviesService.GetMovie(message.Movie.Id)));
         }
 
         [NonAction]

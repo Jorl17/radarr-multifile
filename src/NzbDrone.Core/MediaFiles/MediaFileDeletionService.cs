@@ -11,6 +11,8 @@ using NzbDrone.Core.Messaging;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Movies.Events;
+using NzbDrone.Core.Multifile;
+using NzbDrone.Core.Multifile.Movies;
 
 namespace NzbDrone.Core.MediaFiles
 {
@@ -26,24 +28,27 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IDiskProvider _diskProvider;
         private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly IMediaFileService _mediaFileService;
-        private readonly IMovieService _movieService;
         private readonly IConfigService _configService;
+        private readonly IMovieVersionDeletions _movieVersionDeletions;
+        private readonly IMovieFolderDeletions _movieFolderDeletions;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
         public MediaFileDeletionService(IDiskProvider diskProvider,
                                         IRecycleBinProvider recycleBinProvider,
                                         IMediaFileService mediaFileService,
-                                        IMovieService movieService,
                                         IConfigService configService,
+                                        IMovieVersionDeletions movieVersionDeletions,
+                                        IMovieFolderDeletions movieFolderDeletions,
                                         IEventAggregator eventAggregator,
                                         Logger logger)
         {
             _diskProvider = diskProvider;
             _recycleBinProvider = recycleBinProvider;
             _mediaFileService = mediaFileService;
-            _movieService = movieService;
             _configService = configService;
+            _movieVersionDeletions = movieVersionDeletions;
+            _movieFolderDeletions = movieFolderDeletions;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -65,6 +70,8 @@ namespace NzbDrone.Core.MediaFiles
                 throw new NzbDroneClientException(HttpStatusCode.Conflict, "Movie's root folder ({0}) is empty. Rescan will not update movies as a failsafe.", rootFolder);
             }
 
+            using var deletion = _movieVersionDeletions.Start(movie, movieFile);
+
             if (_diskProvider.FolderExists(movie.Path) && _diskProvider.FileExists(fullPath))
             {
                 _logger.Info("Deleting movie file: {0}", fullPath);
@@ -73,9 +80,12 @@ namespace NzbDrone.Core.MediaFiles
 
                 try
                 {
-                    _recycleBinProvider.DeleteFile(fullPath, subfolder);
+                    if (deletion?.TryRecycle() != true)
+                    {
+                        _recycleBinProvider.DeleteFile(fullPath, subfolder);
+                    }
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is not MultifileConflictException)
                 {
                     _logger.Error(e, "Unable to delete movie file");
                     throw new NzbDroneClientException(HttpStatusCode.InternalServerError, "Unable to delete movie file");
@@ -84,6 +94,7 @@ namespace NzbDrone.Core.MediaFiles
 
             // Delete the movie file from the database to clean it up even if the file was already deleted
             _mediaFileService.Delete(movieFile, DeleteMediaFileReason.Manual);
+            deletion?.Complete();
 
             _eventAggregator.PublishEvent(new DeleteCompletedEvent());
         }
@@ -92,35 +103,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             if (message.DeleteFiles)
             {
-                var allMovies = _movieService.AllMoviePaths();
-
-                foreach (var movie in message.Movies)
-                {
-                    foreach (var s in allMovies)
-                    {
-                        if (s.Key == movie.Id)
-                        {
-                            continue;
-                        }
-
-                        if (movie.Path.IsParentPath(s.Value))
-                        {
-                            _logger.Error("Movie path: '{0}' is a parent of another movie, not deleting files.", movie.Path);
-                            return;
-                        }
-
-                        if (movie.Path.PathEquals(s.Value))
-                        {
-                            _logger.Error("Movie path: '{0}' is the same as another movie, not deleting files.", movie.Path);
-                            return;
-                        }
-                    }
-
-                    if (_diskProvider.FolderExists(movie.Path))
-                    {
-                        _recycleBinProvider.DeleteFolder(movie.Path);
-                    }
-                }
+                message.Movies.ForEach(_movieFolderDeletions.Delete);
 
                 _eventAggregator.PublishEvent(new DeleteCompletedEvent());
             }

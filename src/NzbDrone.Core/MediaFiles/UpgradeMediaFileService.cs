@@ -12,7 +12,7 @@ namespace NzbDrone.Core.MediaFiles
         MovieFileMoveResult UpgradeMovieFile(MovieFile movieFile, LocalMovie localMovie, bool copyOnly = false);
     }
 
-    public class UpgradeMediaFileService : IUpgradeMediaFiles
+    public class UpgradeMediaFileService
     {
         private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly IMediaFileService _mediaFileService;
