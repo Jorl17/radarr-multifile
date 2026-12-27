@@ -68,6 +68,13 @@ namespace NzbDrone.Core.Configuration
                 }
             }
 
+            if (!ModifiedBuild.UsesOfficialServices)
+            {
+                // The built-in update would replace this build with an official one.
+                PackageAuthor ??= ModifiedBuild.Name;
+                PackageUpdateMechanism = UpdateMechanism.Docker;
+            }
+
             DefaultUpdateMechanism = PackageUpdateMechanism;
         }
 

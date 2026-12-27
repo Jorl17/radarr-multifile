@@ -68,6 +68,11 @@ namespace NzbDrone.Common.Instrumentation
 
         private static void RegisterSentry(bool updateClient, IAppFolderInfo appFolderInfo)
         {
+            if (!ModifiedBuild.UsesOfficialServices)
+            {
+                return;
+            }
+
             string dsn;
 
             if (updateClient)

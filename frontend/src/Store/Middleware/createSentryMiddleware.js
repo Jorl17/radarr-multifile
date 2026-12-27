@@ -96,6 +96,7 @@ export default function createSentryMiddleware() {
     isProduction
   } = window.Radarr;
 
+  // The analytics value is always false in this modified build, see ModifiedBuild.cs.
   if (!analytics) {
     return;
   }

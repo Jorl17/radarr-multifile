@@ -45,6 +45,11 @@ namespace NzbDrone.Core.HealthCheck
 
         private HealthCheck RetrieveServerChecks()
         {
+            if (!ModifiedBuild.UsesOfficialServices)
+            {
+                return new HealthCheck(GetType());
+            }
+
             var request = _cloudRequestBuilder.Services.Create()
                 .Resource("/notification")
                 .AddQueryParam("version", BuildInfo.Version)
